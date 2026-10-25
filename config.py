@@ -30,6 +30,8 @@ def get_config(flag=0):
                 attention_head_dim=32,
                 attention_global_bias=1.0,
                 attention_alpha=0.5,
+                attention_topk=10,
+                propagation_topk=10,
                 rbf_temperature=1.0,
                 data_seed=3,
             ),

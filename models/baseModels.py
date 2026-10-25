@@ -132,10 +132,11 @@ class FusionNet(nn.Module):
 class MultiHeadGraphAttention(nn.Module):
     """根据客户端特征和全局图先验生成动态样本关系图。"""
 
-    def __init__(self, input_dim, num_heads=4, head_dim=32, global_bias=1.0):
+    def __init__(self, input_dim, num_heads=4, head_dim=32, global_bias=1.0, topk=10):
         super(MultiHeadGraphAttention, self).__init__()
         self.num_heads = int(num_heads)
         self.global_bias = float(global_bias)
+        self.topk = int(topk)
         self.query_layers = nn.ModuleList(
             [nn.Linear(input_dim, head_dim, bias=False) for _ in range(self.num_heads)]
         )
@@ -159,6 +160,9 @@ class MultiHeadGraphAttention(nn.Module):
 
         attention_graph = torch.stack(head_graphs, dim=0).mean(dim=0)
         attention_graph = ((attention_graph + attention_graph.t()) * 0.5).clamp_min(0.0)
+        # 四个注意力头合并后，每个样本仅保留最强的 Top-k 关系。
+        attention_graph = keep_topk_adjacency(attention_graph, self.topk)
+        attention_graph = attention_graph / attention_graph.sum(dim=1, keepdim=True).clamp_min(1e-12)
         # 对齐注意力图与全局图的平均行和，便于按比例融合。
         attention_graph = attention_graph * mean_degree
         observed_mask = observed_mask.to(device=features.device, dtype=torch.bool)

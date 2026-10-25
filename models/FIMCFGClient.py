@@ -5,6 +5,7 @@ from sklearn.utils import shuffle
 
 from utils.datasets import *
 from models.baseModels import *
+from utils.graph_adjacency import keep_topk_adjacency
 from torch.nn.functional import normalize
 import torch.nn as nn
 from utils.loss import *
@@ -26,8 +27,10 @@ class FIMCFGClient(nn.Module):
             num_heads=config['training'].get('attention_heads', 4),
             head_dim=config['training'].get('attention_head_dim', 32),
             global_bias=config['training'].get('attention_global_bias', 1.0),
+            topk=config['training'].get('attention_topk', config['topk']),
         )
         self.attention_alpha = float(config['training'].get('attention_alpha', 0.5))
+        self.propagation_topk = int(config['training'].get('propagation_topk', config['topk']))
         self.rbf_temperature = float(config['training'].get('rbf_temperature', 1.0))
         self.gnnDecoder = GraphDecoder(method=self._config['method'])
         self.deepClusterLayer = DeepClusterLayer(config['n_clustering'],config['o_dim'])
@@ -62,7 +65,9 @@ class FIMCFGClient(nn.Module):
     def _build_propagation_graph(self, X, adj_glo, mask_vector):
         attention_graph = self.graphAttention(X, adj_glo, mask_vector)
         graph = self.attention_alpha * attention_graph + (1.0 - self.attention_alpha) * adj_glo
-        return graph.clamp_min(0.0)
+        graph = keep_topk_adjacency(graph, self.propagation_topk)
+        # 稀疏化只作用于可观测行，缺失行仍严格等于服务器全局图。
+        return torch.where(mask_vector[:, None], graph, adj_glo).clamp_min(0.0)
 
     def predict(self, h, centroid=None):
         self.cluster = ClusterLayer(self._n_clusters, init_centers=centroid)
@@ -120,6 +125,15 @@ class FIMCFGClient(nn.Module):
 
         for k in range(epochs):
             adj_prop = self._build_propagation_graph(X, adj_glo, mask_vector)
+            if k == 0:
+                max_neighbors = int(torch.count_nonzero(adj_prop[mask_vector], dim=1).max().item())
+                missing_rows_equal = bool(torch.equal(adj_prop[~mask_vector], adj_glo[~mask_vector]))
+                logger.info(
+                    "客户端 %s 融合图最大非零邻居数=%s；缺失行与全局图一致=%s",
+                    self._view_idx, max_neighbors, missing_rows_equal,
+                )
+                if max_neighbors > self.propagation_topk or not missing_rows_equal:
+                    raise RuntimeError("Top-k 传播图或缺失行覆盖未满足预期")
             h_encoded, X_hat = self.gnnEncoder(X, normalize_adj(adj_prop))
             h = self.fusionNet(h_encoded)
 

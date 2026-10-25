@@ -1,0 +1,30 @@
+2026-10-25 17:37:34,056 - INFO: 单GCN+注意力/传播图Top-k；随机种子=3；掩码种子=42；设备=cuda:0
+2026-10-25 17:37:34,057 - INFO: 配置：{"dataset": "100Leaves", "topk": 10, "missing_rate": 0.5, "n_clustering": 100, "view_num": 3, "method": "heat", "o_dim": 32, "training": {"lr": 0.0001, "epoch": 200, "pretrain_epoch": 200, "communication": 3, "batch_size": 128, "lamb_re": 1.0, "lamb_re_f": 0.1, "lamb_kl": 1.0, "lamb_rbf": 1.0, "lamb_project": 1.0, "attention_heads": 4, "attention_head_dim": 32, "attention_global_bias": 1.0, "attention_alpha": 0.5, "attention_topk": 10, "propagation_topk": 10, "rbf_temperature": 1.0, "data_seed": 3}, "Autoencoder": {"gatEncoder1": [[64, 1024, 1024, 1024, 32], [64, 1024, 1024, 1024, 32], [64, 1024, 1024, 1024, 32]], "activations": ["relu", "relu", "relu"], "batchnorm": true}}
+2026-10-25 17:38:07,927 - INFO: 客户端 0 融合图最大非零邻居数=10；缺失行与全局图一致=True
+2026-10-25 17:38:35,751 - INFO: y_pred of client 0{'AMI': 0.4655, 'NMI': 0.595, 'ARI': 0.1246, 'accuracy': 0.2525, 'precision': 0.2752, 'recall': 0.2525, 'f_measure': 0.1931}
+2026-10-25 17:38:35,777 - INFO: 客户端 1 融合图最大非零邻居数=10；缺失行与全局图一致=True
+2026-10-25 17:39:02,825 - INFO: y_pred of client 1{'AMI': 0.429, 'NMI': 0.5477, 'ARI': 0.0949, 'accuracy': 0.2206, 'precision': 0.2581, 'recall': 0.2206, 'f_measure': 0.159}
+2026-10-25 17:39:02,849 - INFO: 客户端 2 融合图最大非零邻居数=10；缺失行与全局图一致=True
+2026-10-25 17:39:29,994 - INFO: y_pred of client 2{'AMI': 0.4616, 'NMI': 0.5997, 'ARI': 0.1276, 'accuracy': 0.0062, 'precision': 0.0015, 'recall': 0.0062, 'f_measure': 0.0023}
+2026-10-25 17:39:30,096 - INFO: view_weight:tensor([1.2963, 1.2762, 1.2904])
+2026-10-25 17:39:30,272 - INFO: communication 0 scores: {'AMI': 0.7854, 'NMI': 0.8742, 'ARI': 0.6651, 'accuracy': 0.7731, 'precision': 0.7996, 'recall': 0.7731, 'f_measure': 0.7766}
+2026-10-25 17:39:30,296 - INFO: 客户端 0 融合图最大非零邻居数=10；缺失行与全局图一致=True
+2026-10-25 17:40:00,024 - INFO: y_pred of client 0{'AMI': 0.7691, 'NMI': 0.8636, 'ARI': 0.6448, 'accuracy': 0.7581, 'precision': 0.7601, 'recall': 0.7581, 'f_measure': 0.745}
+2026-10-25 17:40:00,046 - INFO: 客户端 1 融合图最大非零邻居数=10；缺失行与全局图一致=True
+2026-10-25 17:40:26,863 - INFO: y_pred of client 1{'AMI': 0.7366, 'NMI': 0.841, 'ARI': 0.5713, 'accuracy': 0.6831, 'precision': 0.6604, 'recall': 0.6831, 'f_measure': 0.6495}
+2026-10-25 17:40:26,884 - INFO: 客户端 2 融合图最大非零邻居数=10；缺失行与全局图一致=True
+2026-10-25 17:40:53,691 - INFO: y_pred of client 2{'AMI': 0.7658, 'NMI': 0.8606, 'ARI': 0.6295, 'accuracy': 0.7494, 'precision': 0.7458, 'recall': 0.7494, 'f_measure': 0.7308}
+2026-10-25 17:40:53,753 - INFO: view_weight:tensor([1.2935, 1.2774, 1.2920])
+2026-10-25 17:40:53,882 - INFO: communication 1 scores: {'AMI': 0.7989, 'NMI': 0.8822, 'ARI': 0.6864, 'accuracy': 0.7894, 'precision': 0.8021, 'recall': 0.7894, 'f_measure': 0.7864}
+2026-10-25 17:40:53,906 - INFO: 客户端 0 融合图最大非零邻居数=10；缺失行与全局图一致=True
+2026-10-25 17:41:20,708 - INFO: y_pred of client 0{'AMI': 0.7832, 'NMI': 0.8718, 'ARI': 0.6551, 'accuracy': 0.775, 'precision': 0.7745, 'recall': 0.775, 'f_measure': 0.7641}
+2026-10-25 17:41:20,730 - INFO: 客户端 1 融合图最大非零邻居数=10；缺失行与全局图一致=True
+2026-10-25 17:41:47,331 - INFO: y_pred of client 1{'AMI': 0.7543, 'NMI': 0.8496, 'ARI': 0.5709, 'accuracy': 0.6906, 'precision': 0.6466, 'recall': 0.6906, 'f_measure': 0.6493}
+2026-10-25 17:41:47,353 - INFO: 客户端 2 融合图最大非零邻居数=10；缺失行与全局图一致=True
+2026-10-25 17:42:13,854 - INFO: y_pred of client 2{'AMI': 0.7758, 'NMI': 0.8666, 'ARI': 0.6394, 'accuracy': 0.7612, 'precision': 0.7588, 'recall': 0.7612, 'f_measure': 0.7443}
+2026-10-25 17:42:13,913 - INFO: view_weight:tensor([1.2908, 1.2774, 1.2948])
+2026-10-25 17:42:14,035 - INFO: communication 2 scores: {'AMI': 0.7975, 'NMI': 0.8811, 'ARI': 0.6765, 'accuracy': 0.7881, 'precision': 0.8048, 'recall': 0.7881, 'f_measure': 0.7851}
+2026-10-25 17:42:14,119 - INFO: communication 2 scores: {'AMI': 0.7975, 'NMI': 0.8811, 'ARI': 0.6765, 'accuracy': 0.7881, 'precision': 0.8048, 'recall': 0.7881, 'f_measure': 0.7851}
+2026-10-25 17:42:14,122 - INFO: 实验完成，耗时 277.6 秒
+2026-10-25 17:42:14,122 - INFO: 报告已保存：C:\Users\28014\FIMCFG\100LEAVES_SINGLE_GCN_ATTENTION_TOPK_REPORT.md
+2026-10-25 17:42:14,123 - INFO: 结果已保存：C:\Users\28014\FIMCFG\results\single_gcn_attention_topk_100leaves_seed_3.json

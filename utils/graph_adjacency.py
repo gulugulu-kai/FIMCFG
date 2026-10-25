@@ -80,6 +80,18 @@ def get_masked_adjacency_matrix(adj, k=10):
     return dist
 
 
+def keep_topk_adjacency(adj, k):
+    """每行保留自环和得分最高的 k-1 个其他邻居。"""
+    k = max(1, min(int(k), adj.shape[1]))
+    with torch.no_grad():
+        ranking = adj.detach().clone()
+        ranking.fill_diagonal_(float('inf'))
+        indices = torch.topk(ranking, k=k, dim=1).indices
+        edge_mask = torch.zeros_like(adj, dtype=torch.bool)
+        edge_mask.scatter_(1, indices, True)
+    return adj * edge_mask.to(adj.dtype)
+
+
 def normalize_adj(adj):
     degree = torch.sum(adj, dim=1)
     d_hat = torch.diag(degree ** -0.5)
