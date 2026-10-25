@@ -1,0 +1,79 @@
+[
+  {
+    "model": "单GCN+注意力/全局图融合+全局/RBF双目标损失+投影约束",
+    "gcn_branches_per_client": 1,
+    "gcn_layers_per_client": 4,
+    "encoded_dim": 32,
+    "projected_dim": 32,
+    "server_fused_dim": 96,
+    "seed": 3,
+    "mask_seed": 42,
+    "device": "cuda:0",
+    "dataset": "100Leaves",
+    "missing_rate": 0.5,
+    "n_clusters": 100,
+    "pretrain_epoch_per_client": 200,
+    "local_epoch_per_communication": 200,
+    "communication_rounds": 3,
+    "attention_heads": 4,
+    "attention_alpha": 0.5,
+    "attention_global_bias": 1.0,
+    "rbf_loss_weight": 1.0,
+    "projection_loss_weight": 1.0,
+    "rbf_temperature": 1.0,
+    "topk": 10,
+    "ACC": 0.6194,
+    "NMI": 0.829,
+    "ARI": 0.5162,
+    "communication_metrics": [
+      {
+        "round": 0,
+        "ACC": 0.7069,
+        "NMI": 0.8546,
+        "ARI": 0.6059
+      },
+      {
+        "round": 1,
+        "ACC": 0.6262,
+        "NMI": 0.8251,
+        "ARI": 0.5142
+      },
+      {
+        "round": 2,
+        "ACC": 0.6194,
+        "NMI": 0.829,
+        "ARI": 0.5162
+      }
+    ],
+    "elapsed_seconds": 284.5,
+    "branch": "codex/rbf-attention-fusion-100leaves",
+    "baseline_commit": "8c53c1ca80f18acd690e39ac4d56b9325eaa778b",
+    "log": "logs/single_gcn_full_loss_100leaves_seed_3.log",
+    "best_communication_round_by_ACC": {
+      "round": 0,
+      "ACC": 0.7069,
+      "NMI": 0.8546,
+      "ARI": 0.6059
+    },
+    "same_seed_comparisons": [
+      {
+        "method": "原始 FIMCFG",
+        "ACC": 0.8144,
+        "NMI": 0.8887,
+        "ARI": 0.7027
+      },
+      {
+        "method": "先前双 GCN 注意力融合版",
+        "ACC": 0.7694,
+        "NMI": 0.879,
+        "ARI": 0.6691
+      },
+      {
+        "method": "未补齐损失的单 GCN 中间版",
+        "ACC": 0.1244,
+        "NMI": 0.3233,
+        "ARI": 0.0035
+      }
+    ]
+  }
+]

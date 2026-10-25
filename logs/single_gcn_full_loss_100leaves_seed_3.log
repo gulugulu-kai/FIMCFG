@@ -1,0 +1,21 @@
+2026-10-25 16:50:50,753 - INFO: 单GCN+全局/RBF双目标图损失+投影层；随机种子=3；掩码种子=42；设备=cuda:0
+2026-10-25 16:50:50,754 - INFO: 配置：{"dataset": "100Leaves", "topk": 10, "missing_rate": 0.5, "n_clustering": 100, "view_num": 3, "method": "heat", "o_dim": 32, "training": {"lr": 0.0001, "epoch": 200, "pretrain_epoch": 200, "communication": 3, "batch_size": 128, "lamb_re": 1.0, "lamb_re_f": 0.1, "lamb_kl": 1.0, "lamb_rbf": 1.0, "lamb_project": 1.0, "attention_heads": 4, "attention_head_dim": 32, "attention_global_bias": 1.0, "attention_alpha": 0.5, "rbf_temperature": 1.0, "data_seed": 3}, "Autoencoder": {"gatEncoder1": [[64, 1024, 1024, 1024, 32], [64, 1024, 1024, 1024, 32], [64, 1024, 1024, 1024, 32]], "activations": ["relu", "relu", "relu"], "batchnorm": true}}
+2026-10-25 16:51:50,498 - INFO: y_pred of client 0{'AMI': 0.4256, 'NMI': 0.5574, 'ARI': 0.1055, 'accuracy': 0.2288, 'precision': 0.2378, 'recall': 0.2288, 'f_measure': 0.166}
+2026-10-25 16:52:16,204 - INFO: y_pred of client 1{'AMI': 0.3648, 'NMI': 0.4916, 'ARI': 0.0706, 'accuracy': 0.0006, 'precision': 0.0, 'recall': 0.0006, 'f_measure': 0.0001}
+2026-10-25 16:52:44,391 - INFO: y_pred of client 2{'AMI': 0.4309, 'NMI': 0.5798, 'ARI': 0.1092, 'accuracy': 0.0081, 'precision': 0.0009, 'recall': 0.0081, 'f_measure': 0.0016}
+2026-10-25 16:52:44,468 - INFO: view_weight:tensor([1.2979, 1.2866, 1.2785])
+2026-10-25 16:52:44,661 - INFO: communication 0 scores: {'AMI': 0.7553, 'NMI': 0.8546, 'ARI': 0.6059, 'accuracy': 0.7069, 'precision': 0.6916, 'recall': 0.7069, 'f_measure': 0.6822}
+2026-10-25 16:53:13,617 - INFO: y_pred of client 0{'AMI': 0.5647, 'NMI': 0.7085, 'ARI': 0.2696, 'accuracy': 0.3787, 'precision': 0.3653, 'recall': 0.3787, 'f_measure': 0.3124}
+2026-10-25 16:53:42,860 - INFO: y_pred of client 1{'AMI': 0.524, 'NMI': 0.6836, 'ARI': 0.239, 'accuracy': 0.3581, 'precision': 0.3633, 'recall': 0.3581, 'f_measure': 0.3041}
+2026-10-25 16:54:12,258 - INFO: y_pred of client 2{'AMI': 0.5359, 'NMI': 0.688, 'ARI': 0.2568, 'accuracy': 0.3656, 'precision': 0.3755, 'recall': 0.3656, 'f_measure': 0.297}
+2026-10-25 16:54:12,322 - INFO: view_weight:tensor([1.2988, 1.2787, 1.2855])
+2026-10-25 16:54:12,496 - INFO: communication 1 scores: {'AMI': 0.7152, 'NMI': 0.8251, 'ARI': 0.5142, 'accuracy': 0.6262, 'precision': 0.6059, 'recall': 0.6262, 'f_measure': 0.5731}
+2026-10-25 16:54:41,526 - INFO: y_pred of client 0{'AMI': 0.6542, 'NMI': 0.7841, 'ARI': 0.4328, 'accuracy': 0.5362, 'precision': 0.4991, 'recall': 0.5362, 'f_measure': 0.4755}
+2026-10-25 16:55:08,824 - INFO: y_pred of client 1{'AMI': 0.5436, 'NMI': 0.7016, 'ARI': 0.2775, 'accuracy': 0.4025, 'precision': 0.3841, 'recall': 0.4025, 'f_measure': 0.3412}
+2026-10-25 16:55:36,770 - INFO: y_pred of client 2{'AMI': 0.616, 'NMI': 0.7542, 'ARI': 0.3808, 'accuracy': 0.5081, 'precision': 0.4961, 'recall': 0.5081, 'f_measure': 0.4426}
+2026-10-25 16:55:36,838 - INFO: view_weight:tensor([1.2908, 1.2731, 1.2990])
+2026-10-25 16:55:37,035 - INFO: communication 2 scores: {'AMI': 0.7237, 'NMI': 0.829, 'ARI': 0.5162, 'accuracy': 0.6194, 'precision': 0.5652, 'recall': 0.6194, 'f_measure': 0.5628}
+2026-10-25 16:55:37,217 - INFO: communication 2 scores: {'AMI': 0.7237, 'NMI': 0.829, 'ARI': 0.5162, 'accuracy': 0.6194, 'precision': 0.5652, 'recall': 0.6194, 'f_measure': 0.5628}
+2026-10-25 16:55:37,220 - INFO: 实验完成，耗时 284.5 秒
+2026-10-25 16:55:37,221 - INFO: 报告已保存：C:\Users\28014\FIMCFG\100LEAVES_SINGLE_GCN_FULL_LOSS_REPORT.md
+2026-10-25 16:55:37,221 - INFO: 结果已保存：C:\Users\28014\FIMCFG\results\single_gcn_full_loss_100leaves_seed_3.json

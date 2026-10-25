@@ -129,6 +129,74 @@ class FusionNet(nn.Module):
 
 
 
+class MultiHeadGraphAttention(nn.Module):
+    """根据客户端特征和全局图先验生成动态样本关系图。"""
+
+    def __init__(self, input_dim, num_heads=4, head_dim=32, global_bias=1.0):
+        super(MultiHeadGraphAttention, self).__init__()
+        self.num_heads = int(num_heads)
+        self.global_bias = float(global_bias)
+        self.query_layers = nn.ModuleList(
+            [nn.Linear(input_dim, head_dim, bias=False) for _ in range(self.num_heads)]
+        )
+        self.key_layers = nn.ModuleList(
+            [nn.Linear(input_dim, head_dim, bias=False) for _ in range(self.num_heads)]
+        )
+        self.scale = head_dim ** -0.5
+
+    def forward(self, features, global_graph, observed_mask):
+        global_graph = global_graph.to(device=features.device, dtype=features.dtype)
+        global_graph = global_graph.clamp_min(0.0)
+        mean_degree = global_graph.sum(dim=1).mean().clamp_min(1e-12)
+        global_prior = global_graph / mean_degree
+        head_graphs = []
+        for query_layer, key_layer in zip(self.query_layers, self.key_layers):
+            query = query_layer(features)
+            key = key_layer(features)
+            logits = (query @ key.t()) * self.scale
+            logits = logits + self.global_bias * global_prior
+            head_graphs.append(torch.softmax(logits, dim=1))
+
+        attention_graph = torch.stack(head_graphs, dim=0).mean(dim=0)
+        attention_graph = ((attention_graph + attention_graph.t()) * 0.5).clamp_min(0.0)
+        # 对齐注意力图与全局图的平均行和，便于按比例融合。
+        attention_graph = attention_graph * mean_degree
+        observed_mask = observed_mask.to(device=features.device, dtype=torch.bool)
+        # 缺失样本整行严格迁移服务器图，然后才与服务器图融合。
+        attention_graph = torch.where(observed_mask[:, None], attention_graph, global_graph)
+        return attention_graph
+
+
+class SingleGraphEncoder(nn.Module):
+    """仅沿融合传播图编码，并由同一条特征路径重构输入。"""
+
+    def __init__(self, encoder_dims, activation='relu'):
+        super(SingleGraphEncoder, self).__init__()
+        self.encoder = nn.ModuleList(
+            [GNNLayer(encoder_dims[i], encoder_dims[i + 1], activation=activation)
+             for i in range(len(encoder_dims) - 1)]
+        )
+        decoder_dims = list(reversed(encoder_dims))
+        self.decoder = nn.ModuleList(
+            [DecoderLayer(decoder_dims[i], decoder_dims[i + 1], activation=activation)
+             for i in range(len(decoder_dims) - 1)]
+        )
+
+    def pretrain_model(self, features, adjacency):
+        hidden = self.encoder[0](features, adjacency)
+        for layer in self.encoder[1:-1]:
+            hidden = layer(hidden, adjacency) + hidden
+        return self.encoder[-1](hidden, adjacency, True, False)
+
+    def forward(self, features, adjacency):
+        hidden = self.pretrain_model(features, adjacency)
+        reconstruction = self.decoder[0](hidden)
+        for layer in self.decoder[1:-1]:
+            reconstruction = layer(reconstruction)
+        reconstruction = self.decoder[-1](reconstruction, True, False)
+        return hidden, reconstruction
+
+
 class GraphEncoder(nn.Module):
     def __init__(self, encoder_dim1, encoder_dim2, activation='relu', batchnorm=True):
         super(GraphEncoder, self).__init__()

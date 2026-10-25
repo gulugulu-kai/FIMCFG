@@ -20,14 +20,49 @@ class FIMCFGClient(nn.Module):
         self._view_idx = view_idx
         self._n_clusters = config['n_clustering']
 
-        self.gnnEncoder = GraphEncoder(config['Autoencoder']['gatEncoder1'][view_idx],
-                                       config['Autoencoder']['gatEncoder2'][view_idx])
+        self.gnnEncoder = SingleGraphEncoder(config['Autoencoder']['gatEncoder1'][view_idx])
+        self.graphAttention = MultiHeadGraphAttention(
+            input_dim=config['Autoencoder']['gatEncoder1'][view_idx][0],
+            num_heads=config['training'].get('attention_heads', 4),
+            head_dim=config['training'].get('attention_head_dim', 32),
+            global_bias=config['training'].get('attention_global_bias', 1.0),
+        )
+        self.attention_alpha = float(config['training'].get('attention_alpha', 0.5))
+        self.rbf_temperature = float(config['training'].get('rbf_temperature', 1.0))
         self.gnnDecoder = GraphDecoder(method=self._config['method'])
         self.deepClusterLayer = DeepClusterLayer(config['n_clustering'],config['o_dim'])
+        encoded_dim = config['Autoencoder']['gatEncoder1'][view_idx][-1]
+        self.fusionNet = nn.Sequential(
+            nn.Linear(encoded_dim, config['o_dim']),
+            nn.BatchNorm1d(config['o_dim']),
+            nn.ReLU(),
+        )
 
-        self.fusionNet = FusionNet(config['Autoencoder']['gatEncoder1'][view_idx][-1]+config['Autoencoder']['gatEncoder2'][view_idx][-1], config['o_dim'])
         self.X_hat=None
         self.adj_v_hat=None
+
+    def _build_rbf_target(self, X, adj_glo, mask_vector):
+        """构造固定 RBF 局部目标，并用全局图补齐涉及缺失视图的边。"""
+        distance = torch.cdist(X, X, p=2).pow(2).clamp_min(0.0)
+        similarity = torch.exp(-distance / max(self.rbf_temperature, 1e-12))
+        observed = mask_vector.to(device=X.device, dtype=torch.bool)
+        observed_pairs = observed[:, None] & observed[None, :]
+        candidate_scores = similarity.masked_fill(~observed_pairs, float('-inf'))
+        k = min(int(self._config['topk']), max(int(observed.sum().item()), 1))
+        neighbor_indices = torch.topk(candidate_scores, k=k, dim=1).indices
+        neighbor_mask = torch.zeros_like(similarity, dtype=torch.bool)
+        neighbor_mask.scatter_(1, neighbor_indices, True)
+        neighbor_mask &= observed_pairs
+        local_graph = similarity * neighbor_mask.to(similarity.dtype)
+        local_graph = torch.maximum(local_graph, local_graph.t())
+        # 缺失样本整行直接取服务器图；可观测行保留 RBF 先验。
+        target = torch.where(observed[:, None], local_graph, adj_glo).detach()
+        return target
+
+    def _build_propagation_graph(self, X, adj_glo, mask_vector):
+        attention_graph = self.graphAttention(X, adj_glo, mask_vector)
+        graph = self.attention_alpha * attention_graph + (1.0 - self.attention_alpha) * adj_glo
+        return graph.clamp_min(0.0)
 
     def predict(self, h, centroid=None):
         self.cluster = ClusterLayer(self._n_clusters, init_centers=centroid)
@@ -40,7 +75,7 @@ class FIMCFGClient(nn.Module):
         sim_mat_v=get_similarity_matrix(X,method=self._config['method'],norm=False)
         adj_v=get_masked_adjacency_matrix(sim_mat_v, k=self._config['topk'])
         adj_v=get_masked_similarity_matrix(adj_v,k=self._config['topk'])
-        for k in range(200):
+        for k in range(self._config['training'].get('pretrain_epoch', 200)):
             h_v=self.gnnEncoder.pretrain_model(X,normalize_adj(adj=adj_v))
             adj_v_hat=get_similarity_matrix(h_v,method=self._config['method'],norm=False)
             adj_v_hat=get_masked_similarity_matrix(adj_v_hat,k=self._config['topk'])
@@ -64,12 +99,14 @@ class FIMCFGClient(nn.Module):
         lamb_re_g = self._config['training']['lamb_re']
         lamb_re_c=self._config['training']['lamb_re_f']
         lamb_kl = self._config['training']['lamb_kl']
+        lamb_rbf = self._config['training'].get('lamb_rbf', 1.0)
+        lamb_project = self._config['training'].get('lamb_project', 1.0)
 
         epochs = self._config['training']['epoch']
         batch_size = self._config['training']['batch_size']
         batch_size = batch_size if X.shape[0] > batch_size else X.shape[0]
 
-        criterion_rec_g = ReconLoss(temperature=1.0, device=device,method=self._config['method']).to(device)
+        criterion_rec_g = nn.MSELoss(reduction='mean')
         criterion_kl = KLLoss().to(device)
         criterion_rec_c=nn.MSELoss(reduction='mean')
 
@@ -79,24 +116,22 @@ class FIMCFGClient(nn.Module):
         if self.X_hat is not None:
             with torch.no_grad():
                 X[~mask_vector,:]=self.X_hat[~mask_vector,:]
-        sim_mat_v = get_similarity_matrix(X, method=self._config['method'])
-        adj_v = get_masked_adjacency_matrix(sim_mat_v, k=self._config['topk'])
-        adj_v[~mask_vector, :] = adj_glo[~mask_vector, :]
+        adj_rbf = self._build_rbf_target(X, adj_glo, mask_vector)
 
         for k in range(epochs):
-            h_v, h_v_glo, X_hat = self.gnnEncoder(X, normalize_adj(adj_v),
-                                                  normalize_adj(adj_glo))
-
-            h=self.fusionNet(torch.cat([h_v,h_v_glo],dim=1))
-
+            adj_prop = self._build_propagation_graph(X, adj_glo, mask_vector)
+            h_encoded, X_hat = self.gnnEncoder(X, normalize_adj(adj_prop))
+            h = self.fusionNet(h_encoded)
 
             centers, q_v, p_v, labels = self.deepClusterLayer(h)
 
-            loss_rec_g = lamb_re_g * criterion_rec_g(adj_v=adj_v,
-                                             adj_glo=adj_glo,
-                                             h_v=h_v,
-                                             h_v_glo=h_v_glo,
-                                                h=h)
+            # 编码特征生成一张预测图，同时对齐全局图与固定 RBF 先验。
+            adj_hat = self.gnnDecoder(h_encoded)
+            loss_u = criterion_rec_g(adj_hat, adj_glo) + lamb_rbf * criterion_rec_g(adj_hat, adj_rbf)
+            # 投影后的聚类特征仍承担原融合模块的全局图重构约束。
+            adj_hat_h = self.gnnDecoder(h)
+            loss_d = criterion_rec_g(adj_hat_h, adj_glo)
+            loss_rec_g = lamb_re_g * loss_u + lamb_project * loss_d
             loss=loss_rec_g
 
             X_complete=X[mask_vector,:]
@@ -119,9 +154,9 @@ class FIMCFGClient(nn.Module):
             optimizer.step()
 
         with torch.no_grad():
-            h_v, h_v_glo, X_hat = self.gnnEncoder(X, normalize_adj(get_masked_adjacency_matrix(adj_v,k=self._config['topk'])),
-                                                  normalize_adj(get_masked_adjacency_matrix(adj_glo,k=self._config['topk'])))
-            h = self.fusionNet(torch.cat([h_v, h_v_glo], dim=1))
+            adj_prop = self._build_propagation_graph(X, adj_glo, mask_vector)
+            h_encoded, X_hat = self.gnnEncoder(X, normalize_adj(adj_prop))
+            h = self.fusionNet(h_encoded)
             self.X_hat=X_hat
             u, _, _, pred_y = self.deepClusterLayer(h)
             q, p_v, _ = self.predict(h=h, centroid=u)
