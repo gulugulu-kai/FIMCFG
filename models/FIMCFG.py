@@ -24,6 +24,7 @@ class FIMCFG(nn.Module):
         self.optimizer_list = []
         self.u_glo_list = []
         self.adj_glo = None
+        self.graph_confidence = None
         self.p_glo = None
         self.y_pred = None
         self.h_glo=None
@@ -52,6 +53,7 @@ class FIMCFG(nn.Module):
         # 预聚合
         with torch.no_grad():
             self.adj_glo = self.server.pre_aggregate(h_v_list, mask)
+            self.graph_confidence = self.server.graph_confidence
 
         for i in range(self._config['training']['communication']):
             self.h_list = []
@@ -62,6 +64,7 @@ class FIMCFG(nn.Module):
             for idx in range(self._view_num):
                 h_v,  w_view, w_sample, loss_v,pred_y= self.client_list[idx].client_train(X=X_train_list[idx].clone(),
                                                                                              adj_glo=self.adj_glo,
+                                                                                             graph_confidence=self.graph_confidence,
                                                                                              u_glo=self.u_glo_list[idx],
                                                                                              p_glo=self.p_glo,
                                                                                              mask_vector=mask[:,
@@ -81,7 +84,8 @@ class FIMCFG(nn.Module):
 
             self.adj_glo, self.u_glo_list, self.p_glo, self.y_pred, self.h_glo = self.server(h_list=self.h_list,
                                                                                        w_view_list=self.w_view_list,
-                                                                                       w_sample_list=self.w_sample_list,logger=logger)
+                                                                                       w_sample_list=self.w_sample_list,logger=logger,mask=mask)
+            self.graph_confidence = self.server.graph_confidence
 
             for idx,sim_mat_hat in enumerate(self.sim_mat_hat_list):
                 logger.info(f'client {idx} adj_hat:'+

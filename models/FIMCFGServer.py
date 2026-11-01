@@ -22,8 +22,33 @@ class FIMCFGServer(nn.Module):
         self._view_num = config['view_num']
         self.init_centroid = None
         self._n_clusters = config['n_clustering']
+        self.graph_confidence = None
+
+    @torch.no_grad()
+    def _edge_confidence(self, features_list, mask):
+        """依据可观测视图的 Top-k 邻居共识估计每条边的可信度。"""
+        observed = mask.bool()
+        n, views = observed.shape
+        support = torch.zeros((n, n), device=mask.device)
+        available = torch.zeros_like(support)
+        eye = torch.eye(n, device=mask.device, dtype=torch.bool)
+        for view, features in enumerate(features_list):
+            pairs = observed[:, view, None] & observed[None, :, view]
+            scores = get_similarity_matrix(features.detach(), method=self._config['method'])
+            scores = scores.masked_fill(~pairs, float('-inf'))
+            indices = scores.topk(min(self._config['topk'], n), dim=1).indices
+            selected = torch.zeros_like(pairs)
+            selected.scatter_(1, indices, True)
+            selected &= pairs & ~eye
+            support += selected.float()
+            available += (pairs & ~eye).float()
+        # Beta(1,1) 平滑避免单视图可用时给出虚假的 0/1 确定性。
+        confidence = (support + 1.0) / (available + 2.0)
+        confidence.fill_diagonal_(1.0)
+        return confidence
 
     def pre_aggregate(self, h_v_list, mask):
+        self.graph_confidence = self._edge_confidence(h_v_list, mask)
         sim_mat_v_list=[]
         for idx in range(len(h_v_list)):
             sim_mat_v=get_similarity_matrix(h_v_list[idx], method=self._config['method'], norm=False)
@@ -35,7 +60,9 @@ class FIMCFGServer(nn.Module):
         return adj_glo
 
 
-    def forward(self, h_list,  w_view_list, w_sample_list, logger):
+    def forward(self, h_list,  w_view_list, w_sample_list, logger, mask=None):
+        if mask is not None:
+            self.graph_confidence = self._edge_confidence(h_list, mask)
         sim_mat_hat_list=[]
         for h_v in h_list:
             sim_mat_hat = get_similarity_matrix(h_v, method=self._config['method'])

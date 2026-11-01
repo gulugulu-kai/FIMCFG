@@ -1,0 +1,91 @@
+{
+  "mode": "reliable",
+  "dataset": "100Leaves",
+  "missing_rate": 0.7,
+  "seed": 3,
+  "mask_seed": 42,
+  "device": "cuda:0",
+  "pretrain_epochs": 200,
+  "local_epochs": 200,
+  "communications": 3,
+  "ACC": 0.7188,
+  "NMI": 0.8297,
+  "ARI": 0.5583,
+  "rounds": {
+    "0": {
+      "accuracy": 0.7144,
+      "NMI": 0.8228,
+      "ARI": 0.5442
+    },
+    "1": {
+      "accuracy": 0.7188,
+      "NMI": 0.8261,
+      "ARI": 0.5451
+    },
+    "2": {
+      "accuracy": 0.7188,
+      "NMI": 0.8297,
+      "ARI": 0.5583
+    }
+  },
+  "sparsity": [
+    {
+      "client": 0,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 1,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 2,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 0,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 1,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 2,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 0,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 1,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 2,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    }
+  ],
+  "graph_purity_missing_rows_original": [
+    0.5805555555555556,
+    0.6736654804270462,
+    0.611908931698774
+  ],
+  "graph_purity_missing_rows_reweighted": [
+    0.6118234592013889,
+    0.6990713533557606,
+    0.641373455628831
+  ],
+  "confidence_mean": 0.33040568232536316,
+  "elapsed_seconds": 553.33,
+  "log": "logs\\reliable_missing0p7_seed3_p200_e200_c3.log"
+}

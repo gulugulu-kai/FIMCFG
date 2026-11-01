@@ -1,0 +1,51 @@
+{
+  "mode": "reliable",
+  "dataset": "100Leaves",
+  "missing_rate": 0.5,
+  "seed": 3,
+  "mask_seed": 42,
+  "device": "cuda:0",
+  "pretrain_epochs": 3,
+  "local_epochs": 3,
+  "communications": 1,
+  "ACC": 0.7244,
+  "NMI": 0.8425,
+  "ARI": 0.5892,
+  "rounds": {
+    "0": {
+      "accuracy": 0.7244,
+      "NMI": 0.8425,
+      "ARI": 0.5892
+    }
+  },
+  "sparsity": [
+    {
+      "client": 0,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 1,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 2,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    }
+  ],
+  "graph_purity_missing_rows_original": [
+    0.5864450127877238,
+    0.6746835443037975,
+    0.6051851851851852
+  ],
+  "graph_purity_missing_rows_reweighted": [
+    0.6241247152733376,
+    0.7061342340783228,
+    0.643689296392747
+  ],
+  "confidence_mean": 0.29402920603752136,
+  "elapsed_seconds": 6.59,
+  "log": "logs\\reliable_missing0p5_seed3_p3_e3_c1.log"
+}

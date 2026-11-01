@@ -1,0 +1,9 @@
+2026-11-01 21:14:26,553 客户端 0 融合图最大非零邻居数=10；缺失行与全局图一致=True
+2026-11-01 21:14:28,349 y_pred of client 0{'AMI': 0.4222, 'NMI': 0.5442, 'ARI': 0.1053, 'accuracy': 0.2031, 'precision': 0.2175, 'recall': 0.2031, 'f_measure': 0.1331}
+2026-11-01 21:14:28,415 客户端 1 融合图最大非零邻居数=10；缺失行与全局图一致=True
+2026-11-01 21:14:29,726 y_pred of client 1{'AMI': 0.4022, 'NMI': 0.51, 'ARI': 0.0829, 'accuracy': 0.0069, 'precision': 0.0038, 'recall': 0.0069, 'f_measure': 0.0036}
+2026-11-01 21:14:29,802 客户端 2 融合图最大非零邻居数=10；缺失行与全局图一致=True
+2026-11-01 21:14:30,999 y_pred of client 2{'AMI': 0.3764, 'NMI': 0.5223, 'ARI': 0.0797, 'accuracy': 0.0088, 'precision': 0.0091, 'recall': 0.0088, 'f_measure': 0.0061}
+2026-11-01 21:14:31,110 view_weight:tensor([1.2998, 1.2844, 1.2787])
+2026-11-01 21:14:31,317 communication 0 scores: {'AMI': 0.732, 'NMI': 0.8425, 'ARI': 0.5892, 'accuracy': 0.7244, 'precision': 0.7455, 'recall': 0.7244, 'f_measure': 0.724}
+2026-11-01 21:14:31,441 communication 0 scores: {'AMI': 0.732, 'NMI': 0.8425, 'ARI': 0.5892, 'accuracy': 0.7244, 'precision': 0.7455, 'recall': 0.7244, 'f_measure': 0.724}

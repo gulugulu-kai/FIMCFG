@@ -62,12 +62,32 @@ class FIMCFGClient(nn.Module):
         target = torch.where(observed[:, None], local_graph, adj_glo).detach()
         return target
 
-    def _build_propagation_graph(self, X, adj_glo, mask_vector):
-        attention_graph = self.graphAttention(X, adj_glo, mask_vector)
-        graph = self.attention_alpha * attention_graph + (1.0 - self.attention_alpha) * adj_glo
+    @staticmethod
+    def _build_reliable_global(adj_glo, graph_confidence):
+        weighted = adj_glo * graph_confidence
+        return weighted * (adj_glo.sum(1, keepdim=True) /
+                           weighted.sum(1, keepdim=True).clamp_min(1e-12))
+
+    def _build_propagation_graph(self, X, adj_glo, mask_vector, graph_confidence=None):
+        reliability = bool(self._config['training'].get('reliability_enabled', False))
+        if reliability:
+            if graph_confidence is None:
+                raise ValueError('可靠性图迁移需要服务器下发的边可信度')
+            # 只调整现有全局边的相对权重，保持每行总权重的量级。
+            global_graph = self._build_reliable_global(adj_glo, graph_confidence)
+            # 注意力模块也使用可信度修正后的先验，避免低可信边从注意力支路绕过抑制。
+            attention_graph = self.graphAttention(X, global_graph, mask_vector)
+            active = (adj_glo > 0).float()
+            row_confidence = (graph_confidence * active).sum(1, keepdim=True) / active.sum(1, keepdim=True).clamp_min(1)
+            alpha = (1.0 - row_confidence).clamp(0.25, 0.75)
+            graph = alpha * attention_graph + (1.0 - alpha) * global_graph
+        else:
+            global_graph = adj_glo
+            attention_graph = self.graphAttention(X, global_graph, mask_vector)
+            graph = self.attention_alpha * attention_graph + (1.0 - self.attention_alpha) * adj_glo
         graph = keep_topk_adjacency(graph, self.propagation_topk)
-        # 稀疏化只作用于可观测行，缺失行仍严格等于服务器全局图。
-        return torch.where(mask_vector[:, None], graph, adj_glo).clamp_min(0.0)
+        # 缺失行只接收服务器图；可靠性版本按跨视图共识调整边权。
+        return torch.where(mask_vector[:, None], graph, global_graph).clamp_min(0.0)
 
     def predict(self, h, centroid=None):
         self.cluster = ClusterLayer(self._n_clusters, init_centers=centroid)
@@ -96,7 +116,7 @@ class FIMCFGClient(nn.Module):
 
 
 
-    def client_train(self, X, adj_glo, u_glo, p_glo, mask_vector, optimizer, logger,
+    def client_train(self, X, adj_glo, graph_confidence, u_glo, p_glo, mask_vector, optimizer, logger,
                      accumulated_metrics,
                      device):
         torch.autograd.set_detect_anomaly(True)
@@ -124,10 +144,11 @@ class FIMCFGClient(nn.Module):
         adj_rbf = self._build_rbf_target(X, adj_glo, mask_vector)
 
         for k in range(epochs):
-            adj_prop = self._build_propagation_graph(X, adj_glo, mask_vector)
+            adj_prop = self._build_propagation_graph(X, adj_glo, mask_vector, graph_confidence)
             if k == 0:
                 max_neighbors = int(torch.count_nonzero(adj_prop[mask_vector], dim=1).max().item())
-                missing_rows_equal = bool(torch.equal(adj_prop[~mask_vector], adj_glo[~mask_vector]))
+                expected_missing = adj_glo if not self._config['training'].get('reliability_enabled', False) else self._build_reliable_global(adj_glo, graph_confidence)
+                missing_rows_equal = bool(torch.allclose(adj_prop[~mask_vector], expected_missing[~mask_vector]))
                 logger.info(
                     "客户端 %s 融合图最大非零邻居数=%s；缺失行与全局图一致=%s",
                     self._view_idx, max_neighbors, missing_rows_equal,
@@ -168,7 +189,7 @@ class FIMCFGClient(nn.Module):
             optimizer.step()
 
         with torch.no_grad():
-            adj_prop = self._build_propagation_graph(X, adj_glo, mask_vector)
+            adj_prop = self._build_propagation_graph(X, adj_glo, mask_vector, graph_confidence)
             h_encoded, X_hat = self.gnnEncoder(X, normalize_adj(adj_prop))
             h = self.fusionNet(h_encoded)
             self.X_hat=X_hat

@@ -1,0 +1,91 @@
+{
+  "mode": "fixed",
+  "dataset": "100Leaves",
+  "missing_rate": 0.5,
+  "seed": 3,
+  "mask_seed": 42,
+  "device": "cuda:0",
+  "pretrain_epochs": 200,
+  "local_epochs": 200,
+  "communications": 3,
+  "ACC": 0.7887,
+  "NMI": 0.881,
+  "ARI": 0.6773,
+  "rounds": {
+    "0": {
+      "accuracy": 0.7731,
+      "NMI": 0.8742,
+      "ARI": 0.6651
+    },
+    "1": {
+      "accuracy": 0.7894,
+      "NMI": 0.8821,
+      "ARI": 0.6862
+    },
+    "2": {
+      "accuracy": 0.7887,
+      "NMI": 0.881,
+      "ARI": 0.6773
+    }
+  },
+  "sparsity": [
+    {
+      "client": 0,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 1,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 2,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 0,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 1,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 2,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 0,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 1,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    },
+    {
+      "client": 2,
+      "max_neighbors": 10,
+      "missing_rows_match_expected": true
+    }
+  ],
+  "graph_purity_missing_rows_original": [
+    0.6058823529411764,
+    0.7131645569620253,
+    0.6407407407407407
+  ],
+  "graph_purity_missing_rows_reweighted": [
+    0.6323678643502237,
+    0.7341658425632911,
+    0.6653862042695194
+  ],
+  "confidence_mean": 0.29400551319122314,
+  "elapsed_seconds": 545.95,
+  "log": "logs\\fixed_missing0p5_seed3_p200_e200_c3.log"
+}
