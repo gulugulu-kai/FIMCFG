@@ -12,6 +12,7 @@ from utils.loss import *
 from utils.util import *
 from utils.evaluation import *
 import matplotlib.pyplot as plt
+import torch.nn.functional as F
 
 
 class FIMCFGClient(nn.Module):
@@ -70,6 +71,24 @@ class FIMCFGClient(nn.Module):
 
     def _build_propagation_graph(self, X, adj_glo, mask_vector, graph_confidence=None):
         reliability = bool(self._config['training'].get('reliability_enabled', False))
+        use_attention = bool(self._config['training'].get('use_attention_graph', True))
+        if not use_attention:
+            # 无注意力版本：使用固定 RBF 局部图与服务器全局图融合。
+            global_graph = adj_glo
+            if reliability:
+                if graph_confidence is None:
+                    raise ValueError('可靠性图迁移需要服务器下发的边可信度')
+                global_graph = self._build_reliable_global(adj_glo, graph_confidence)
+                active = (adj_glo > 0).float()
+                row_confidence = (graph_confidence * active).sum(1, keepdim=True) / active.sum(1, keepdim=True).clamp_min(1)
+                local_weight = (1.0 - row_confidence).clamp(0.25, 0.75)
+            else:
+                local_weight = torch.full((X.shape[0], 1), 0.5, device=X.device, dtype=X.dtype)
+            local_graph = self._build_rbf_target(X, global_graph, mask_vector)
+            graph = local_weight * local_graph + (1.0 - local_weight) * global_graph
+            graph = keep_topk_adjacency(graph, self.propagation_topk)
+            # 缺失行没有本地 RBF 结构，直接迁移服务器图。
+            return torch.where(mask_vector[:, None], graph, global_graph).clamp_min(0.0)
         if reliability:
             if graph_confidence is None:
                 raise ValueError('可靠性图迁移需要服务器下发的边可信度')
@@ -116,7 +135,7 @@ class FIMCFGClient(nn.Module):
 
 
 
-    def client_train(self, X, adj_glo, graph_confidence, u_glo, p_glo, mask_vector, optimizer, logger,
+    def client_train(self, X, adj_glo, graph_confidence, u_glo, s_glo, p_glo, mask_vector, optimizer, logger,
                      accumulated_metrics,
                      device):
         torch.autograd.set_detect_anomaly(True)
@@ -134,6 +153,9 @@ class FIMCFGClient(nn.Module):
         criterion_rec_g = nn.MSELoss(reduction='mean')
         criterion_kl = KLLoss().to(device)
         criterion_rec_c=nn.MSELoss(reduction='mean')
+        reliability_weighted_kl = bool(self._config['training'].get('reliability_weighted_kl', False))
+        kl_weight_floor = float(self._config['training'].get('kl_weight_floor', 1e-3))
+        last_kl_stats = None
 
         if u_glo is not None:
             self.deepClusterLayer.init_parameters(u_glo)
@@ -178,15 +200,46 @@ class FIMCFGClient(nn.Module):
             loss += loss_rec_c
 
             if p_glo is not None:
-                loss_kl = lamb_kl *(criterion_kl(q_v, p_glo, reduction='mean'))
+                kl_target = p_glo.detach().to(device=q_v.device, dtype=q_v.dtype)
+                confidence_distribution = (s_glo if s_glo is not None else p_glo).detach().to(
+                    device=q_v.device, dtype=q_v.dtype)
             else:
-                loss_kl = criterion_kl(q_v, p_v, reduction='mean')
+                kl_target = p_v.detach()
+                confidence_distribution = q_v.detach()
+
+            if reliability_weighted_kl:
+                eps = 1e-12
+                if graph_confidence is None:
+                    graph_row_conf = torch.ones(q_v.shape[0], device=q_v.device, dtype=q_v.dtype)
+                else:
+                    active_edges = (adj_glo > 0).to(q_v.dtype)
+                    graph_row_conf = ((active_edges * graph_confidence.to(q_v.device, q_v.dtype)).sum(dim=1) /
+                                      active_edges.sum(dim=1).clamp_min(1.0)).clamp(0.0, 1.0)
+                entropy = -(confidence_distribution.clamp_min(eps) *
+                            confidence_distribution.clamp_min(eps).log()).sum(dim=1)
+                label_conf = (1.0 - entropy / np.log(confidence_distribution.shape[1])).clamp(0.0, 1.0)
+                sample_weight = (graph_row_conf * label_conf).detach()
+                sample_weight = sample_weight.clamp_min(kl_weight_floor)
+                kl_per_sample = (kl_target * (kl_target.clamp_min(eps).log() -
+                                              q_v.clamp_min(eps).log())).sum(dim=1)
+                loss_kl_raw = (sample_weight * kl_per_sample).sum() / sample_weight.sum().clamp_min(eps)
+                last_kl_stats = (float(loss_kl_raw.detach()), float(sample_weight.mean()),
+                                 float(label_conf.mean()), float(graph_row_conf.mean()))
+            else:
+                loss_kl_raw = criterion_kl(q_v, kl_target, reduction='mean')
+            loss_kl = lamb_kl * loss_kl_raw
 
             loss += loss_kl
 
             optimizer.zero_grad()
             loss.backward()
             optimizer.step()
+
+        if last_kl_stats is not None:
+            logger.info(
+                "客户端 %s 加权KL统计：loss=%.6f，样本权重均值=%.6f，标签置信度均值=%.6f，图行可靠性均值=%.6f",
+                self._view_idx, *last_kl_stats,
+            )
 
         with torch.no_grad():
             adj_prop = self._build_propagation_graph(X, adj_glo, mask_vector, graph_confidence)

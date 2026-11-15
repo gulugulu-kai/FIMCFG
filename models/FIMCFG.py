@@ -26,6 +26,7 @@ class FIMCFG(nn.Module):
         self.adj_glo = None
         self.graph_confidence = None
         self.p_glo = None
+        self.s_glo = None
         self.y_pred = None
         self.h_glo=None
 
@@ -66,6 +67,7 @@ class FIMCFG(nn.Module):
                                                                                              adj_glo=self.adj_glo,
                                                                                              graph_confidence=self.graph_confidence,
                                                                                              u_glo=self.u_glo_list[idx],
+                                                                                             s_glo=self.s_glo,
                                                                                              p_glo=self.p_glo,
                                                                                              mask_vector=mask[:,
                                                                                                          idx].bool(),
@@ -82,7 +84,7 @@ class FIMCFG(nn.Module):
                 logger.info(f'y_pred of client {idx}' + str(
                     evaluation(y_pred=pred_y, y_true=Y_list[0], accumulated_metrics=accumulated_metrics)))
 
-            self.adj_glo, self.u_glo_list, self.p_glo, self.y_pred, self.h_glo = self.server(h_list=self.h_list,
+            self.adj_glo, self.u_glo_list, self.s_glo, self.p_glo, self.y_pred, self.h_glo = self.server(h_list=self.h_list,
                                                                                        w_view_list=self.w_view_list,
                                                                                        w_sample_list=self.w_sample_list,logger=logger,mask=mask)
             self.graph_confidence = self.server.graph_confidence

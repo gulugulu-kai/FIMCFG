@@ -28,6 +28,14 @@ def load_data(config,train_dir=True):
             X_list.append(X)
         Y = mat['Y']
         Y_list.append(Y.squeeze())
+    elif data_name in ['Scene-15']:
+        mat = sio.loadmat(os.path.join(main_dir, 'data/Scene15.mat'))
+        # Scene-15 文件中每个视图的原始矩阵为“特征数 × 样本数”，转成“样本数 × 特征数”。
+        for X in mat['X'][0]:
+            X = np.asarray(X, dtype=np.float32).T
+            X = normalize_np(X)
+            X_list.append(X)
+        Y_list.append(np.asarray(mat['gt']).squeeze())
     else:
         raise NotImplementedError
 
